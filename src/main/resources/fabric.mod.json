@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "id": "manycursortrails",
+  "version": "${version}",
+  "name": "Many Cursor Trails",
+  "description": "A cursor trail for every menu: ribbons, pixel blocks, dots, dashes and sprites, with particles, click ripples, waves and presets, all adjustable in game.",
+  "authors": [
+    "malidev"
+  ],
+  "license": "MIT",
+  "environment": "client",
+  "contact": {
+    "sources": "https://github.com/malithedeveloper/ManyCursorTrails",
+    "issues": "https://github.com/malithedeveloper/ManyCursorTrails/issues"
+  },
+  "entrypoints": {
+    "client": [
+      "com.malidev.manycursortrails.fabric.FabricEntry"
+    ],
+    "modmenu": [
+      "com.malidev.manycursortrails.fabric.ModMenuEntry"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=${fabricLoaderMin}",
+    "minecraft": "${minecraftRange}",
+    "java": ">=${java}",
+    "${fabricApiId}": "*"
+  },
+  "icon": "assets/manycursortrails/icon.png"
+}

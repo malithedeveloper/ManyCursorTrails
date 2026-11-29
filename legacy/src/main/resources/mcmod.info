@@ -1,0 +1,12 @@
+[
+  {
+    "modid": "manycursortrails",
+    "name": "Many Cursor Trails",
+    "description": "A cursor trail for every menu: ribbons, pixel blocks, dots, dashes and sprites, with particles, click ripples, waves and presets, all adjustable in game.",
+    "version": "${version}",
+    "mcversion": "${mcversion}",
+    "url": "https://github.com/malithedeveloper/ManyCursorTrails",
+    "authorList": ["malidev"],
+    "logoFile": "assets/manycursortrails/icon.png"
+  }
+]

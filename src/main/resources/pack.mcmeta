@@ -1,0 +1,6 @@
+{
+  "pack": {
+    "description": "Many Cursor Trails resources",
+    ${packFormat}
+  }
+}

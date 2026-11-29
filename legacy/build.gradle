@@ -1,0 +1,56 @@
+// Builds one Forge target for Minecraft 1.7.10 to 1.12.2. Unimined is the one maintained tool that still sets these up.
+plugins {
+    id 'xyz.wagyourtail.unimined' version '1.4.1' apply false
+}
+
+apply plugin: 'java'
+apply plugin: 'xyz.wagyourtail.unimined'
+
+def mc = sc.current.version
+def prop = { String name -> sc.properties.get(name) }
+// The version is written down once, in the main build's gradle.properties.
+def modVersion = { def p = new Properties(); rootProject.file('../gradle.properties').withInputStream { p.load(it) }; p.getProperty('mod_version') }()
+
+version = modVersion
+base { archivesName = "manycursortrails-forge-${mc}" }
+
+repositories {
+    mavenCentral()
+    maven { url = 'https://maven.wagyourtail.xyz/releases' }
+    maven { url = 'https://repo.spongepowered.org/maven' }
+}
+
+unimined.minecraft {
+    version mc
+    mappings {
+        searge()
+        mcp('stable', prop('deps.mcp'))
+    }
+    minecraftForge { loader prop('deps.forge') }
+}
+
+// The version-independent engine is compiled into every jar.
+sourceSets.main.java.srcDir rootProject.file('../core/src/main/java')
+// The textures and the icon are the main build's.
+sourceSets.main.resources.srcDir rootProject.file('../src/main/resources')
+
+java { toolchain.languageVersion = JavaLanguageVersion.of(21) }
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 8
+    options.compilerArgs.add('-Xlint:-options')
+}
+
+processResources {
+    def values = [version: modVersion, mcversion: mc]
+    inputs.properties(values)
+    exclude('fabric.mod.json', 'META-INF/**', 'pack.mcmeta')
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    filesMatching('mcmod.info') { expand(values) }
+}
+
+// Only the first jar takes the license; the release jar is made from that one and inherits it.
+tasks.named('jar') {
+    from(rootProject.file('../LICENSE'))
+}

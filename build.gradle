@@ -1,0 +1,103 @@
+// Builds one target. Stonecutter runs this script once per "<minecraft>-<loader>" project in settings.gradle.kts.
+plugins {
+    id 'dev.kikugie.loom-back-compat' apply false
+    id 'net.neoforged.moddev' version '2.0.148' apply false
+}
+
+def mc = sc.current.version
+def loader = sc.current.project.split('-', 2)[1]
+def at = { String predicate -> sc.current.parsed.matches(predicate) }
+def prop = { String name -> sc.properties.get(name) }
+def modVersion = providers.gradleProperty('mod_version').get()
+def javaVersion = at('>=26.1') ? 25 : at('>=1.20.5') ? 21 : at('>=1.18') ? 17 : at('>=1.17') ? 16 : 8
+
+apply plugin: loader == 'neoforge' ? 'net.neoforged.moddev' : 'dev.kikugie.loom-back-compat'
+
+version = modVersion
+base { archivesName = "manycursortrails-${loader}-${mc}" }
+
+repositories {
+    exclusiveContent {
+        forRepository { maven { url = 'https://maven.terraformersmc.com/releases/' } }
+        filter { includeGroup 'com.terraformersmc' }
+    }
+}
+
+if (loader == 'neoforge') {
+    neoForge {
+        version = prop('deps.neoforge')
+        mods { manycursortrails { sourceSet sourceSets.main } }
+        runs { client { client() } }
+    }
+    // The mod loader before 1.20.5 finds a development mod through this variable; ModDevGradle sets only the newer property.
+    if (at('<1.20.5')) tasks.withType(JavaExec).matching { it.name == 'runClient' }.configureEach {
+        environment('MOD_CLASSES', (sourceSets.main.output.classesDirs.files + [sourceSets.main.output.resourcesDir])
+            .collect { "manycursortrails%%${it}" }.join(File.pathSeparator))
+    }
+} else {
+    dependencies {
+        minecraft "com.mojang:minecraft:${mc}"
+        loomx.applyMojangMappings()
+        if (loader == 'fabric') {
+            modImplementation "net.fabricmc:fabric-loader:${prop('deps.fabric_loader')}"
+            modImplementation "net.fabricmc.fabric-api:fabric-api:${prop('deps.fabric_api')}"
+            // Only Mod Menu's API is compiled against; some of its releases name dependencies no repository here has.
+            modCompileOnly("com.terraformersmc:modmenu:${prop('deps.modmenu')}") { transitive = false }
+        } else {
+            forge "net.minecraftforge:forge:${mc}-${prop('deps.forge')}"
+        }
+    }
+}
+
+// The version-independent engine is compiled into every jar.
+sourceSets.main.java.srcDir rootProject.file('core/src/main/java')
+
+java {
+    // No JDK 16 is needed: 17 compiles Minecraft 1.17 code with --release 16.
+    toolchain.languageVersion = JavaLanguageVersion.of(javaVersion == 16 ? 17 : javaVersion)
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    if (javaVersion > 8) options.release = javaVersion
+}
+
+processResources {
+    def ranges = [min: prop('mc.min'), max: prop('mc.max')]
+    // Between 1.21.9 and 1.21.11 no single pack.mcmeta is right for resources and data at once. Fabric and NeoForge
+    // write the file themselves when it is missing. Forge does not and hangs on the loading screen without it, so
+    // its jar names the resource format alone, which is all this mod has.
+    def splitFormats = at('>=1.21.9 <26.1')
+    def values = [
+        version       : modVersion,
+        java          : javaVersion,
+        minecraftRange: ranges.min == ranges.max ? ranges.min : ">=${ranges.min} <=${ranges.max}",
+        mavenRange    : ranges.min == ranges.max ? "[${ranges.min}]" : "[${ranges.min},${ranges.max}]",
+        loaderVersion : loader == 'fabric' ? prop('deps.fabric_loader') : prop("deps.${loader}"),
+        // Fabric API was called "fabric" before its 2022 releases.
+        fabricApiId   : sc.properties.getOrNull('deps.fabric_api_id') ?: 'fabric-api',
+        // Unobfuscated Minecraft needs a newer Fabric Loader than the old jars asked for.
+        fabricLoaderMin: at('>=26.1') ? '0.18.6' : '0.16.14',
+        // Forge names its mod loader version after its own major version; NeoForge accepts any.
+        fmlRange      : loader == 'forge' ? "[${prop('deps.forge').split('\\.')[0]},)" : '[1,)',
+        // NeoForge 26.2 shows a warning screen at startup for the old key.
+        logoKey       : at('>=26.2') ? 'iconFile' : 'logoFile',
+        // Minecraft 1.21.9 replaced the single pack format with a range covering resources and data.
+        packFormat    : sc.properties.contains('pack.format') ? "\"pack_format\": ${prop('pack.format')}"
+            : splitFormats ? "\"min_format\": ${prop('pack.min')},\n    \"max_format\": ${prop('pack.min')}"
+            : "\"min_format\": ${prop('pack.min')},\n    \"max_format\": ${prop('pack.max')}",
+    ]
+    def legacyNeoForge = loader == 'neoforge' && at('<1.20.5')
+    inputs.properties(values)
+    inputs.property('layout', [legacyNeoForge, splitFormats])
+
+    def metadata = [fabric: 'fabric.mod.json', forge: 'META-INF/mods.toml', neoforge: 'META-INF/neoforge.mods.toml']
+    exclude(metadata.findAll { it.key != loader }.values())
+    filesMatching(metadata.values() + ['pack.mcmeta']) { expand(values) }
+    if (legacyNeoForge) rename('neoforge.mods.toml', 'mods.toml')
+    if (splitFormats && loader != 'forge') exclude('pack.mcmeta')
+}
+
+tasks.withType(Jar).configureEach {
+    from(rootProject.file('LICENSE'))
+}
