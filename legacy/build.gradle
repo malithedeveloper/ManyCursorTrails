@@ -29,6 +29,11 @@ unimined.minecraft {
     minecraftForge { loader prop('deps.forge') }
 }
 
+dependencies {
+    // Minecraft 1.12 ships JNA 4.4.0 for the window recordings leave out; older versions have none and skip that window.
+    compileOnly 'net.java.dev.jna:jna:4.4.0'
+}
+
 // The version-independent engine is compiled into every jar.
 sourceSets.main.java.srcDir rootProject.file('../core/src/main/java')
 // The textures and the icon are the main build's.

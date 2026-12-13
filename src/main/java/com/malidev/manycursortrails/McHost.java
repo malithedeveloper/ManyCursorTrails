@@ -89,12 +89,20 @@ public final class McHost implements Host {
         Minecraft mc = Minecraft.getInstance();
         Window window = window();
         int width = window.getGuiScaledWidth(), height = window.getGuiScaledHeight();
+        //? if >=26.4 {
+        /*double x = mc.mouseHandler.getScaledXPos(window), y = mc.mouseHandler.getScaledYPos(window);
+        // Minecraft 26.4 runs its window on SDL and no longer remembers which buttons are down.
+        int mask = org.lwjgl.sdl.SDLMouse.SDL_GetMouseState((java.nio.FloatBuffer) null, null);
+        int buttons = ((mask & org.lwjgl.sdl.SDLMouse.SDL_BUTTON_LMASK) != 0 ? 1 : 0) | ((mask & org.lwjgl.sdl.SDLMouse.SDL_BUTTON_RMASK) != 0 ? 2 : 0)
+            | ((mask & org.lwjgl.sdl.SDLMouse.SDL_BUTTON_MMASK) != 0 ? 4 : 0);
+        *///?} else {
         // The mouse handler counts in window coordinates, which are not pixels on a high-density display.
         double x = mc.mouseHandler.xpos() * width / Math.max(1, window.getScreenWidth());
         double y = mc.mouseHandler.ypos() * height / Math.max(1, window.getScreenHeight());
         int buttons = (mc.mouseHandler.isLeftPressed() ? 1 : 0) | (mc.mouseHandler.isRightPressed() ? 2 : 0);
         //? if >=1.17
         if (mc.mouseHandler.isMiddlePressed()) buttons |= 4;
+        //?}
         int kind = screen instanceof SettingsScreen ? Core.SCREEN_SETTINGS
             : screen instanceof net.minecraft.client.gui.screens.TitleScreen ? Core.SCREEN_TITLE
             : screen instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen ? Core.SCREEN_CONTAINER
@@ -111,12 +119,19 @@ public final class McHost implements Host {
                 image.close();
                 return null;
             }
-            //? if >=1.21.5 {
+            //? if >=26.4 {
+            /*// Minecraft 26.4 copies the picture into a texture and hands that to the texture manager through a provider.
+            // DynamicTexture reads TextureResources here: the build script renames it for 26.4.
+            DynamicTexture texture = DynamicTexture.from2dImage(name::toString, image);
+            image.close();
+            Minecraft.getInstance().getTextureManager().registerProvider(name, new net.minecraft.client.renderer.texture.ExternalTextureProvider(texture));
+            *///?} else if >=1.21.5 {
             /*DynamicTexture texture = new DynamicTexture(name::toString, image);
+            Minecraft.getInstance().getTextureManager().register(name, texture);
             *///?} else {
             DynamicTexture texture = new DynamicTexture(image);
-            //?}
             Minecraft.getInstance().getTextureManager().register(name, texture);
+            //?}
             return texture;
         } catch (IOException | RuntimeException unreadable) {
             return null;
@@ -124,8 +139,10 @@ public final class McHost implements Host {
     }
 
     @Override public boolean customImage(File png) {
-        custom = null;
         Minecraft.getInstance().getTextureManager().release(CUSTOM);
+        //? if >=26.4
+        //if (custom != null) custom.close();
+        custom = null;
         if (png == null) return false;
         try {
             custom = load(CUSTOM, new FileInputStream(png));
@@ -217,13 +234,21 @@ public final class McHost implements Host {
         @Override public void buildVertices(com.mojang.blaze3d.vertex.VertexConsumer out, float z) { emit(out, batch, texture != null, z); }
         //?}
 
+        //? if >=26.4 {
+        /^@Override public net.minecraft.client.gui.GuiPipeline pipeline() {
+            return texture != null ? net.minecraft.client.gui.GuiPipeline.TEXTURED : net.minecraft.client.gui.GuiPipeline.DEFAULT;
+        }
+        ^///?} else {
         @Override public com.mojang.blaze3d.pipeline.RenderPipeline pipeline() {
             return texture != null ? net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED : net.minecraft.client.renderer.RenderPipelines.GUI;
         }
+        //?}
 
         @Override public net.minecraft.client.gui.render.TextureSetup textureSetup() {
             if (texture == null) return net.minecraft.client.gui.render.TextureSetup.noTexture();
-            //? if >=1.21.11 {
+            //? if >=26.4 {
+            /^return net.minecraft.client.gui.render.TextureSetup.singleTexture(texture.textureView(), texture.sampler());
+            ^///?} else if >=1.21.11 {
             /^return net.minecraft.client.gui.render.TextureSetup.singleTexture(texture.getTextureView(), texture.getSampler());
             ^///?} else {
             return net.minecraft.client.gui.render.TextureSetup.singleTexture(texture.getTextureView());
@@ -341,7 +366,9 @@ public final class McHost implements Host {
     *///?}
 
     @Override public void button(int x, int y, int width, int height, int look) {
-        //? if >=1.21.6 {
+        //? if >=26.4 {
+        /*graphics.blitSprite(net.minecraft.client.gui.GuiPipeline.TEXTURED, LOOKS[look], x, y, width, height);
+        *///?} else if >=1.21.6 {
         /*graphics.blitSprite(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, LOOKS[look], x, y, width, height);
         *///?} else if >=1.21.2 {
         graphics.blitSprite(net.minecraft.client.renderer.RenderType::guiTextured, LOOKS[look], x, y, width, height);
@@ -392,7 +419,9 @@ public final class McHost implements Host {
             for (int n = 0; n < icons.length; n++) icons[n] = id("minecraft", "textures/" + com.malidev.manycursortrails.core.Icons.texture(n, era) + ".png");
         }
         ResourceLocation texture = icons[icon];
-        //? if >=1.21.6 {
+        //? if >=26.4 {
+        /*graphics.blit(net.minecraft.client.gui.GuiPipeline.TEXTURED, texture, x, y, 0, 0, 16, 16, 16, 16);
+        *///?} else if >=1.21.6 {
         /*graphics.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, texture, x, y, 0, 0, 16, 16, 16, 16);
         *///?} else if >=1.21.2 {
         graphics.blit(net.minecraft.client.renderer.RenderType::guiTextured, texture, x, y, 0, 0, 16, 16, 16, 16);
@@ -468,7 +497,11 @@ public final class McHost implements Host {
     }
 
     @Override public void clickSound() {
+        //? if >=26.4 {
+        /*Minecraft.getInstance().getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK));
+        *///?} else {
         Minecraft.getInstance().getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK, 1.0F));
+        //?}
     }
 
     @Override public String clipboard() { return Minecraft.getInstance().keyboardHandler.getClipboard(); }

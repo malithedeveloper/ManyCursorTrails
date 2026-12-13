@@ -15,7 +15,12 @@ import net.neoforged.neoforge.common.NeoForge;
 public final class NeoForgeEntry {
     public NeoForgeEntry(IEventBus bus, ModContainer container, Dist dist) {
         if (!dist.isClient()) return;
+        //? if >=26.4 {
+        /^NeoForge.EVENT_BUS.addListener(ScreenEvent.Render.Post.class, event ->
+            McHost.afterScreen(event.getScreen(), event.getGuiGraphics(), event.getGuiGraphics().mouseX(), event.getGuiGraphics().mouseY()));
+        ^///?} else {
         NeoForge.EVENT_BUS.addListener(ScreenEvent.Render.Post.class, event -> McHost.afterScreen(event.getScreen(), event.getGuiGraphics(), event.getMouseX(), event.getMouseY()));
+        //?}
         //? if >=1.20.5 {
         container.registerExtensionPoint(net.neoforged.neoforge.client.gui.IConfigScreenFactory.class, (mod, parent) -> new SettingsScreen(parent));
         //?} else {

@@ -301,3 +301,19 @@ deps.forge = "66.1.9"
 
 [neoforge."26.3"]
 deps.neoforge = "26.3.0.118"
+
+["26.4"]
+mc.min = "26.4"
+mc.max = "26.4"
+pack.min = "104"
+pack.max = "129"
+
+[fabric."26.4"]
+deps.fabric_api = "0.169.3+26.4"
+deps.modmenu = "22.0.0-rc.1"
+
+[forge."26.4"]
+deps.forge = "67.0.4"
+
+[neoforge."26.4"]
+deps.neoforge = "26.4.0.25-beta"

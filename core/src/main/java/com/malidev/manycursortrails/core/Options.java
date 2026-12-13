@@ -23,6 +23,8 @@ public final class Options {
     private static final Map<String, Opt> BY_KEY = new LinkedHashMap<String, Opt>();
     /** Screens the trail stays off, by class name. */
     public static final TreeSet<String> SKIPPED_SCREENS = new TreeSet<String>();
+    /** Program names, lower case without ".exe", that count as recording besides the ones the mod knows. Replaced whole, never changed in place. */
+    public static volatile java.util.Set<String> EXTRA_RECORDERS = new TreeSet<String>();
     /** File name of the picture behind the Custom image sprite choice. */
     public static String customImage = "";
     /** Whether the settings screen shows every page or the short list. */
@@ -41,6 +43,7 @@ public final class Options {
     public static final int FOLLOW_DIRECT = 0, FOLLOW_SMOOTH = 1, FOLLOW_SPRING = 2, FOLLOW_ROPE = 3;
     public static final int COLOR_SOLID = 0, COLOR_GRADIENT = 1, COLOR_RAINBOW = 2, COLOR_SPEED = 3;
     public static final int QUALITY_CUSTOM = 4;
+    public static final int RECORDINGS_SHOW = 0, RECORDINGS_OFF = 1, RECORDINGS_HIDDEN = 2;
 
     static { page("General"); }
     static { section("Mod"); }
@@ -55,6 +58,12 @@ public final class Options {
     public static final Opt showChat = bool("show_chat", "In chat", true, "Draw while the chat is open.");
     public static final Opt showPause = bool("show_pause", "On the pause menu", true, "Draw on the game menu.");
     public static final Opt showOther = bool("show_other", "On other screens", true, "Draw on every screen not listed above, including screens added by other mods.");
+    static { section("Recordings"); }
+    public static final Opt recordings = pick("recordings", "In recordings", RECORDINGS_SHOW,
+        "Visible: recordings and streams show the trail like you see it. Off while recording: the trail is off for everyone while a recording or streaming program such as OBS runs. "
+            + "Only you: the trail is drawn in a see-through window that recordings and streams leave out. Only you needs Windows 10 version 2004 or newer, windowed or borderless mode, "
+            + "and Minecraft 1.12 or newer; anywhere else the trail is not drawn at all.",
+        "Visible", "Off while recording", "Only you").basic();
     static { section("Hotkeys"); }
     public static final Opt hotkeySettings = pick("hotkey_settings", "Settings hotkey", 4, "Opens this screen from any menu, the pause menu included. Function keys only, so typing never triggers it.", HOTKEYS);
     public static final Opt hotkeyToggle = pick("hotkey_toggle", "Toggle hotkey", 0, "Switches the mod on and off from any menu.", HOTKEYS);
@@ -347,6 +356,10 @@ public final class Options {
             SKIPPED_SCREENS.clear();
             JsonArray skipped = root.getAsJsonArray("skipped_screens");
             if (skipped != null) for (JsonElement name : skipped) SKIPPED_SCREENS.add(name.getAsString());
+            TreeSet<String> recorders = new TreeSet<String>();
+            JsonArray extra = root.getAsJsonArray("recorder_programs");
+            if (extra != null) for (JsonElement name : extra) recorders.add(name.getAsString().trim().toLowerCase(java.util.Locale.ROOT).replaceAll("\\.exe$", ""));
+            EXTRA_RECORDERS = recorders;
         } catch (IOException | RuntimeException broken) {
             // A config that cannot be read is kept under another name instead of being overwritten by the defaults.
             try {
@@ -361,11 +374,14 @@ public final class Options {
         for (Opt opt : ALL) values.addProperty(opt.key, opt.encode());
         JsonArray skipped = new JsonArray();
         for (String name : SKIPPED_SCREENS) skipped.add(new com.google.gson.JsonPrimitive(name));
+        JsonArray recorders = new JsonArray();
+        for (String name : EXTRA_RECORDERS) recorders.add(new com.google.gson.JsonPrimitive(name));
         JsonObject root = new JsonObject();
         root.addProperty("advanced_mode", advancedMode);
         root.addProperty("custom_image", customImage);
         root.add("settings", values);
         root.add("skipped_screens", skipped);
+        root.add("recorder_programs", recorders);
         try {
             file.getParentFile().mkdirs();
             File fresh = new File(file.getPath() + ".tmp");

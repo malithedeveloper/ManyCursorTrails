@@ -37,7 +37,9 @@ public final class SettingsUi {
     private double statusUntil;
     private int clipTop, clipBottom, focusTop = -1;
     private List<String> images = new ArrayList<String>(), looks = new ArrayList<String>();
-    /** The saved look a first right-click marked for deletion, and until when a second one deletes it. */
+    /** The saved look the looks row shows. */
+    private int lookIndex;
+    /** The saved look a first click on Delete marked, and until when a second click deletes it. */
     private String doomed;
     private double doomedUntil;
     /** Sprite pictures of this frame; they are drawn in one go while the list still clips. */
@@ -206,7 +208,7 @@ public final class SettingsUi {
             }
             row(opt, labelX, labelWidth, controlX, controlWidth, y);
             y += ROW;
-            if (opt == Options.preset) y = savedLooks(labelX, labelWidth, controlX, controlWidth, right - 10, presetGallery(labelX, y, columns));
+            if (opt == Options.preset) y = savedLooks(labelX, labelWidth, controlX, controlWidth, presetGallery(labelX, y, columns));
             if (spritePicker(opt)) y = spriteGallery(opt, labelX, y, columns);
             if (opt == editing) y = colorEditor(opt, labelX, labelWidth, controlX, controlWidth, y);
             if (picksImage(opt)) {
@@ -244,7 +246,7 @@ public final class SettingsUi {
 
     private int rowsHeight(Opt opt, int columns) {
         int high = ROW;
-        if (opt == Options.preset) high += galleryHeight(Icons.PRESETS.length, columns) + ROW + (looks.size() + 1) / 2 * ROW;
+        if (opt == Options.preset) high += galleryHeight(Icons.PRESETS.length, columns) + ROW + (looks.isEmpty() ? 0 : ROW);
         if (spritePicker(opt)) high += galleryHeight(Options.SPRITES.length, columns);
         if (opt == editing) high += ROW * 5;
         if (picksImage(opt)) high += ROW;
@@ -322,41 +324,50 @@ public final class SettingsUi {
         return y + galleryHeight(Icons.PRESETS.length, columns);
     }
 
-    /** The looks the player saved to files: a button to save the current one, and one button per file to bring it back. */
-    private int savedLooks(int labelX, int labelWidth, int x, int wide, int right, int y) {
+    /** The looks the player saved to files: a button to save the current one, then one row to pick a file and apply or delete it. */
+    private int savedLooks(int labelX, int labelWidth, int x, int wide, int y) {
         String folder = Core.lookFolderHint();
+        int full = wide + HELP + 2;
         host.text(fit("My looks", labelWidth), labelX, y + 6, WHITE, false);
-        if (button("Save current look", WHITE, x, y, wide + HELP + 2, CONTROL, true, "save look", "Save current look",
+        if (button("Save current look", WHITE, x, y, full, CONTROL, true, "save look", "Save current look",
             "Writes the look as it is now into a new text file in " + folder + " inside the game folder. Rename the file to name the look. Send the file to share it.", null)) {
             String name = Core.saveLook();
             looks = Core.looks();
+            if (name != null) lookIndex = Math.max(0, looks.indexOf(name));
             say(name == null ? "The look could not be written to " + folder + "." : "Saved as " + name + " in " + folder + ".");
         }
+        if (looks.isEmpty()) return y + ROW;
         y += ROW;
-        int each = (right - labelX - 2) / 2;
-        for (int n = 0; n < looks.size(); n++) {
-            String name = looks.get(n);
-            int bx = labelX + n % 2 * (each + 2), by = y + n / 2 * ROW;
-            boolean remove = rightPressed && over(bx, by, each, CONTROL);
-            if (button(fit(name, each - 8), WHITE, bx, by, each, CONTROL, true, "look " + name, name,
-                "Click to apply this saved look. Right-click twice to delete its file, " + folder + "/" + name + ".txt.", null)) {
-                say(Core.loadLook(name) ? name + " applied." : name + " could not be read as a look.");
-                editing = null;
-                Core.changed();
-            } else if (remove && name.equals(doomed) && Core.now() < doomedUntil) {
+        lookIndex = Math.floorMod(lookIndex, looks.size());
+        String name = looks.get(lookIndex);
+        int action = Math.max(44, full / 4), pick = full - action * 2 - 4;
+        host.text(fit("Saved (" + looks.size() + ")", labelWidth), labelX, y + 6, WHITE, false);
+        boolean back = rightPressed && over(x, y, pick, CONTROL);
+        if (button(fit(name, pick - 8), WHITE, x, y, pick, CONTROL, true, "look pick", name,
+            "The saved look the two buttons next to it act on. Click for the next one, right-click for the one before.",
+            folder + "/" + name + ".txt") || back || steered(1) || steered(-1)) {
+            lookIndex = Math.floorMod(lookIndex + (back || steered(-1) ? -1 : 1), looks.size());
+            if (back) host.clickSound();
+        }
+        if (button("Apply", GREEN, x + pick + 2, y, action, CONTROL, true, "look apply", "Apply", "Makes " + name + " the current look.", null)) {
+            say(Core.loadLook(name) ? name + " applied." : name + " could not be read as a look.");
+            editing = null;
+            Core.changed();
+        }
+        boolean sure = name.equals(doomed) && Core.now() < doomedUntil;
+        if (button(sure ? "Sure?" : "Delete", RED, x + pick + action + 4, y, action, CONTROL, true, "look delete", "Delete",
+            "Deletes the file " + folder + "/" + name + ".txt. Click twice: the first click asks, the second deletes.", null)) {
+            if (sure) {
                 say(Core.deleteLook(name) ? name + " deleted." : name + " could not be deleted.");
                 looks = Core.looks();
                 doomed = null;
-                host.clickSound();
-                break;
-            } else if (remove) {
+            } else {
                 doomed = name;
                 doomedUntil = Core.now() + 3;
-                say("Right-click " + name + " again to delete it.");
-                host.clickSound();
+                say("Click Delete again to delete " + name + ".");
             }
         }
-        return y + (looks.size() + 1) / 2 * ROW;
+        return y + ROW;
     }
 
     /** The particle pictures as slots; the last one is the player's own image. */

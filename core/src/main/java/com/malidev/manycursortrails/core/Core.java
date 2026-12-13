@@ -24,6 +24,10 @@ public final class Core {
     /** File name of the custom image the game has loaded. */
     private static String loadedImage;
     private static boolean imageReady;
+    /** The window recordings leave out, and the trail drawn for it on the processor. */
+    private static final Raster RASTER = new Raster();
+    private static Overlay overlay;
+    private static boolean overlayImpossible, sheetRasterized;
 
     private Core() {}
 
@@ -140,9 +144,11 @@ public final class Core {
         if (adaptive.on()) strain = Fx.clamp01(strain + (frameMs > 1000f / adaptiveFps.i() ? 0.04f : -0.01f));
         else strain = 0;
 
-        boolean visible = enabled.on() && (focused || !pauseUnfocused.on()) && (screenKind == SCREEN_SETTINGS
+        boolean visible = enabled.on() && (focused || !pauseUnfocused.on())
+            && !(recordings.i() == RECORDINGS_OFF && Recorders.running()) && (screenKind == SCREEN_SETTINGS
             || !SKIPPED_SCREENS.contains(screenClass) && (screenKind == SCREEN_TITLE ? showTitle : screenKind == SCREEN_CONTAINER ? showContainers
             : screenKind == SCREEN_CHAT ? showChat : screenKind == SCREEN_PAUSE ? showPause : showOther).on());
+        if (!visible || recordings.i() != RECORDINGS_HIDDEN) hideOverlay();
         if (!visible) {
             if (shown) TRAILS.clear();
             shown = false;
@@ -175,7 +181,8 @@ public final class Core {
         CUSTOM.clear();
         TRAILS.render(PLAIN, SHEET, CUSTOM);
         if (!imageReady) CUSTOM.clear();
-        if (PLAIN.quads + SHEET.quads + CUSTOM.quads > 0) {
+        if (recordings.i() == RECORDINGS_HIDDEN) drawHidden(guiScale, width, height);
+        else if (PLAIN.quads + SHEET.quads + CUSTOM.quads > 0) {
             // Asked to lie on top, because some loaders put parts of a screen, such as the title logo, on a later layer.
             host.layer(true);
             host.draw(PLAIN, SHEET, CUSTOM);
@@ -187,6 +194,34 @@ public final class Core {
             host.fill(2, 2, host.textWidth(line) + 6, 13, 0xA0000000);
             host.text(line, 4, 4, 0xFFFFFFFF, false);
         }
+    }
+
+    /** Draws the trail into the window that recordings leave out. Where that window cannot exist, nothing is drawn. */
+    private static void drawHidden(double guiScale, int width, int height) {
+        if (overlayImpossible) return;
+        try {
+            if (overlay != null && !overlay.valid()) {
+                overlay.close();
+                overlay = null;
+            }
+            if (overlay == null) overlay = Overlay.create();
+            if (overlay == null) return;
+            if (!sheetRasterized) {
+                sheetRasterized = true;
+                RASTER.sheet(Core.class.getResourceAsStream("/assets/manycursortrails/textures/sprites.png"));
+            }
+            RASTER.custom(imageReady ? new File(imageFolder, new File(Options.customImage).getName()) : null);
+            if (RASTER.draw(PLAIN, SHEET, CUSTOM, (float) guiScale, (int) Math.round(width * guiScale), (int) Math.round(height * guiScale))) overlay.show(RASTER);
+            else overlay.hide();
+        } catch (Throwable unavailable) {
+            // Not Windows, Windows before 10 version 2004, or a Minecraft without JNA (NoClassDefFoundError): the setting then draws nothing.
+            overlayImpossible = true;
+            overlay = null;
+        }
+    }
+
+    private static void hideOverlay() {
+        if (overlay != null) overlay.hide();
     }
 
     private static void hotkeys(Host host, int screenKind) {

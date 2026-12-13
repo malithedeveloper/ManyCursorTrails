@@ -46,6 +46,7 @@ stonecutter {
         minecraft("26.1.2", "fabric", "forge", "neoforge")
         minecraft("26.2", "fabric", "forge", "neoforge")
         minecraft("26.3", "fabric", "forge", "neoforge")
+        minecraft("26.4", "fabric", "forge", "neoforge")
         vcsVersion = "1.21.4-fabric"
     }
 }
@@ -56,10 +57,11 @@ stonecutter {
 gradle.lifecycle.beforeProject {
     val properties = extensions.extraProperties
     if (name.endsWith("-fabric")) {
-        properties["loomx.loom_version"] = "1.19.4"
+        // The older Looms cannot read the library versions of Minecraft 26.4 ("3.4.3-mojang").
+        properties["loomx.loom_version"] = if (name.startsWith("26.4")) "1.20.2" else "1.19.4"
     } else if (name.endsWith("-forge")) {
         properties["loom.platform"] = "forge"
-        properties["loomx.loom_version"] = "1.17.493"
+        properties["loomx.loom_version"] = if (name.startsWith("26.4")) "1.17.495" else "1.17.493"
         properties["loomx.loom_remap_plugin"] = "dev.architectury.loom"
         properties["loomx.loom_unobf_plugin"] = "dev.architectury.loom-no-remap"
     }

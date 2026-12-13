@@ -24,7 +24,13 @@ public final class SettingsScreen extends Screen {
         *///?}
     }
 
-    //? if >=26.1 {
+    //? if >=26.4 {
+    /*@Override public void extractRenderState(net.minecraft.client.gui.GuiGraphics graphics) {
+        super.extractRenderState(graphics);
+        McHost.INSTANCE.graphics = graphics;
+        Core.UI.frame(McHost.INSTANCE, width, height, graphics.mouseX(), graphics.mouseY());
+    }
+    *///?} else if >=26.1 {
     /*@Override public void extractRenderState(net.minecraft.client.gui.GuiGraphics graphics, int mouseX, int mouseY, float partial) {
         super.extractRenderState(graphics, mouseX, mouseY, partial);
         McHost.INSTANCE.graphics = graphics;
@@ -64,12 +70,12 @@ public final class SettingsScreen extends Screen {
 
     //? if >=1.21.9 {
     /*@Override public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
-        Core.UI.mouseDown((int) event.x(), (int) event.y(), event.button());
+        Core.UI.mouseDown((int) event.x(), (int) event.y(), button(event.button()));
         return true;
     }
 
     @Override public boolean mouseReleased(net.minecraft.client.input.MouseButtonEvent event) {
-        Core.UI.mouseUp(event.button());
+        Core.UI.mouseUp(button(event.button()));
         return true;
     }
 
@@ -103,6 +109,15 @@ public final class SettingsScreen extends Screen {
         return true;
     }
     *///?}
+
+    /** The core counts mouse buttons from 0: left, right, middle. Minecraft 26.3 numbers them the SDL way, from 1: left, middle, right. */
+    private static int button(int game) {
+        //? if >=26.3 {
+        /*return game == InputConstants.MOUSE_BUTTON_LEFT ? 0 : game == InputConstants.MOUSE_BUTTON_RIGHT ? 1 : game == InputConstants.MOUSE_BUTTON_MIDDLE ? 2 : -1;
+        *///?} else {
+        return game;
+        //?}
+    }
 
     /** Tab and the arrow keys move through the settings, Enter and Space press, left and right adjust. */
     private static boolean key(int key, boolean shift) {
